@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Gettin' Mappy: Format</title>
+  <link rel="stylesheet" href="css/format.css?v=1">
+</head>
+<body>
+  <header>
+    <h1>Format map</h1>
+    <div class="tabs" role="tablist" aria-label="Settings">
+      <button type="button" role="tab" id="t-map" aria-controls="tab-map" aria-selected="true">Map</button>
+      <button type="button" role="tab" id="t-color" aria-controls="tab-color" aria-selected="false" tabindex="-1">Color</button>
+      <button type="button" role="tab" id="t-labels" aria-controls="tab-labels" aria-selected="false" tabindex="-1">Labels</button>
+      <button type="button" role="tab" id="t-look" aria-controls="tab-look" aria-selected="false" tabindex="-1">Look</button>
+      <button type="button" role="tab" id="t-viewers" aria-controls="tab-viewers" aria-selected="false" tabindex="-1">Viewers</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="tab-map" role="tabpanel" aria-labelledby="t-map">
+      <fieldset>
+        <legend>Map</legend>
+        <label class="field">Which map <select id="map" aria-describedby="mapHint"></select></label>
+        <p class="hint" id="mapHint"></p>
+        <p class="note warn" id="nameAlert" hidden><span id="nameAlertText"></span> <button type="button" class="linkbtn" id="goNames">See them below</button></p>
+      </fieldset>
+
+      <fieldset id="styleBox" aria-describedby="styleIntro">
+        <legend>Style</legend>
+        <p class="hint" id="styleIntro">Pick one and the map changes right away.</p>
+        <div class="gallery" id="gallery"></div>
+        <p class="hint" id="shapeWhy" hidden></p>
+        <p class="note warn" id="styleNote" hidden></p>
+      </fieldset>
+
+      <fieldset id="gridBox">
+        <legend>Your own grid</legend>
+        <label for="gridText">Names, laid out the way you want to see them</label>
+        <textarea id="gridText" rows="6" maxlength="20000" spellcheck="false" wrap="off" aria-describedby="gridHint"></textarea>
+        <p class="hint" id="gridHint">Each line is a row. Commas or tabs split the columns, so you can paste from Excel. Leave a cell blank for a gap. Use the names in your data.</p>
+        <div class="buttons"><button type="button" class="btn" id="gridExample">Example</button><button type="button" class="btn" id="gridBack" hidden>Bring back my text</button></div>
+        <div role="status"><p id="gridCount"></p><p class="note warn" id="gridDup" hidden></p></div>
+        <div class="gridprev" id="gridPreview" aria-hidden="true"></div>
+      </fieldset>
+
+      <fieldset id="seatBox">
+        <legend>Parliament</legend>
+        <div role="radiogroup" aria-labelledby="seatLbl">
+          <p class="lbl" id="seatLbl">How many seats to draw</p>
+          <label class="radio"><input type="radio" name="seatMode" value="auto"> Automatic: as in the data when it has whole numbers, up to 1,000 in all</label>
+          <label class="radio"><input type="radio" name="seatMode" value="actual"> As in the data: one seat for each 1 in the number</label>
+          <label class="radio"><input type="radio" name="seatMode" value="scaled"> Scaled to a total</label>
+        </div>
+        <label class="field sub">Total seats <input type="number" id="seatCount" min="10" max="1000" step="1" aria-describedby="seatHint"></label>
+        <p class="hint sub" id="seatHint">10 to 1,000. With 100 seats, each one stands for 1% of the whole.</p>
+        <label class="field">Rows <select id="seatRowMode"><option value="auto">Automatic</option><option value="number">A number</option></select> <input type="number" id="seatRows" min="1" max="20" step="1" aria-label="Number of rows"></label>
+      </fieldset>
+
+      <fieldset id="nameBox">
+        <legend id="nameLegend">Names that didn't match</legend>
+        <p id="nameSummary"></p>
+        <p class="hint" id="nameHint">Pick the place each one stands for, or leave it out. Then Apply.</p>
+        <div id="nameRows"></div>
+        <p id="nameOther" hidden></p>
+      </fieldset>
+    </section>
+
+    <section id="tab-color" role="tabpanel" aria-labelledby="t-color" hidden>
+      <p class="note" id="colorNote"></p>
+      <fieldset id="paletteBox">
+        <legend>Colors for a measure</legend>
+        <div role="radiogroup" aria-label="Palette" class="palettes" id="palettes"></div>
+        <label class="check"><input type="checkbox" id="colorReverse"> Reverse the colors</label>
+        <label class="field">Show as <select id="colorMode"><option value="steps">Steps</option><option value="smooth">Smooth blend</option></select></label>
+        <label class="field">Up to this many steps <input type="number" id="colorSteps" min="3" max="7" step="1"> <span class="muted small">3 to 7. Steps stay on round numbers, so there may be fewer</span></label>
+        <label class="field">Middle at <input type="number" id="colorMid" step="any" placeholder="Auto" aria-describedby="midHint"></label>
+        <p class="hint" id="midHint"></p>
+      </fieldset>
+      <fieldset id="singleBox">
+        <legend>Single color</legend>
+        <p class="hint" id="singleHint"></p>
+        <div class="colorrow"><span class="clabel" id="lb-single">Tile color</span><span class="colorctl" role="group" aria-labelledby="lb-single" data-key="single"></span></div>
+      </fieldset>
+    </section>
+
+    <section id="tab-labels" role="tabpanel" aria-labelledby="t-labels" hidden>
+      <fieldset>
+        <legend>Labels</legend>
+        <label class="field">Name <select id="labelName"><option value="code">Short code, like CA</option><option value="name">Full name</option><option value="none">No name</option></select></label>
+        <label class="field">Text size <select id="labelSize"><option value="small">Small</option><option value="normal">Normal</option><option value="large">Large</option></select></label>
+        <label class="check"><input type="checkbox" id="labelValue" aria-describedby="valueHint"> Show the number</label>
+        <p class="hint sub" id="valueHint">From Label on the Marks card, or from Color when Label is empty.</p>
+        <label class="check" id="lossRow"><input type="checkbox" id="labelArrows"> Mark losses with ▼</label>
+        <p class="hint sub" id="lossHint"></p>
+        <div id="calloutRow">
+          <label class="check"><input type="checkbox" id="labelCallouts" aria-describedby="calloutHint"> List small places at the side</label>
+          <p class="hint sub" id="calloutHint"></p>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Change</legend>
+        <label class="field">Show a change (▲ ▼) <select id="change" aria-describedby="changeHint"></select></label>
+        <p class="hint" id="changeHint"></p>
+      </fieldset>
+    </section>
+
+    <section id="tab-look" role="tabpanel" aria-labelledby="t-look" hidden>
+      <fieldset>
+        <legend>Look</legend>
+        <div id="tileLook">
+          <label class="field">Space between tiles <input type="number" id="lookGap" min="0" max="30" step="1"> <span class="muted small">% of a tile, 0 to 30</span></label>
+          <label class="field">Rounded corners <input type="number" id="lookCorner" min="0" max="50" step="1"> <span class="muted small">% of a tile, 0 to 50</span></label>
+          <p class="hint" id="tileHint"></p>
+        </div>
+        <div class="colorrow" id="borderRow"><span class="clabel" id="lb-border">Border</span><span class="colorctl" role="group" aria-labelledby="lb-border" data-key="border"></span></div>
+        <div class="colorrow"><span class="clabel" id="lb-background">Background</span><span class="colorctl" role="group" aria-labelledby="lb-background" data-key="background"></span></div>
+        <label class="check" id="emptyRow"><input type="checkbox" id="lookEmpty"> Show places with no data</label>
+      </fieldset>
+      <fieldset>
+        <legend>Legend</legend>
+        <label class="check"><input type="checkbox" id="legendShow"> Show a legend</label>
+        <label class="field">Where <select id="legendPos"><option value="bottom">Bottom</option><option value="right">Right</option><option value="top">Top</option></select></label>
+        <label class="field">Title <input type="text" id="legendTitle" maxlength="80" size="28" placeholder="Automatic"></label>
+      </fieldset>
+    </section>
+
+    <section id="tab-viewers" role="tabpanel" aria-labelledby="t-viewers" hidden>
+      <fieldset id="viewerStyle">
+        <legend>Changing the style</legend>
+        <label class="check"><input type="checkbox" id="viewerSwitch" aria-describedby="switchHint"> Let viewers switch the style</label>
+        <p class="hint sub" id="switchHint">Adds small style buttons to the map.</p>
+        <label class="field">Follow a parameter <select id="styleParam" aria-describedby="paramHint"></select></label>
+        <p class="hint" id="paramHint"></p>
+      </fieldset>
+      <fieldset>
+        <legend>Tooltips</legend>
+        <label class="check"><input type="checkbox" id="tooltip" aria-describedby="tipHint"> Show Tableau tooltips</label>
+        <p class="hint sub" id="tipHint">Edit what they say from Tooltip on the Marks card.</p>
+      </fieldset>
+    </section>
+  </main>
+
+  <footer>
+    <p id="status" role="status"></p>
+    <div class="footbtns">
+      <span class="muted small" id="ver"></span>
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="reset">Reset look</button>
+      <button type="button" class="btn" id="cancel">Cancel</button>
+      <button type="button" class="btn" id="apply">Apply</button>
+      <button type="button" class="btn primary" id="save">Save and close</button>
+    </div>
+  </footer>
+
+  <script src="lib/tableau.extensions.1.latest.min.js"></script>
+  <script src="src/boot.js?v=1"></script>
+  <script src="src/config.js?v=1"></script>
+  <script src="src/match.js?v=1"></script>
+  <script src="src/format.js?v=1"></script>
+</body>
+</html>

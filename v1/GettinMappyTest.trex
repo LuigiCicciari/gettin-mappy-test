@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest manifest-version="0.1" xmlns="http://www.tableau.com/xml/extension_manifest">
+  <worksheet-extension id="io.gettin-mappy.test" extension-version="1.0.0">
+    <default-locale>en_US</default-locale>
+    <name resource-id="name"/>
+    <description>Tile, hex and real-shape maps, plus grids, a periodic table and parliament charts, with one-click style swapping</description>
+    <author name="Luigi Cicciari" email="tableau@cicciari.com" organization="Luigi Cicciari" website="https://github.com/LuigiCicciari/gettin-mappy-test"/>
+    <min-api-version>1.12</min-api-version>
+    <source-location>
+      <url>https://luigicicciari.github.io/gettin-mappy-test/v1/index.html</url>
+    </source-location>
+    <icon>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</icon>
+    <encoding id="location">
+      <display-name>Location</display-name>
+      <role-spec>
+        <role-type>discrete-dimension</role-type>
+      </role-spec>
+      <fields max-count="1"/>
+      <tooltip resource-id="tip-location">Places, for example State/Province. Also anything in a grid or a parliament chart</tooltip>
+    </encoding>
+    <encoding id="color">
+      <display-name>Color</display-name>
+      <role-spec>
+        <role-type>continuous-measure</role-type>
+        <role-type>discrete-measure</role-type>
+        <role-type>discrete-dimension</role-type>
+      </role-spec>
+      <fields max-count="1"/>
+      <tooltip resource-id="tip-color">Optional: a measure like Profit Ratio, or a category like Region</tooltip>
+    </encoding>
+    <encoding id="size">
+      <display-name>Size</display-name>
+      <role-spec>
+        <role-type>continuous-measure</role-type>
+        <role-type>discrete-measure</role-type>
+      </role-spec>
+      <fields max-count="1"/>
+      <tooltip resource-id="tip-size">Optional: sizes the squares, or sets the seats in a parliament chart</tooltip>
+    </encoding>
+    <encoding id="label">
+      <display-name>Label</display-name>
+      <role-spec>
+        <role-type>continuous-measure</role-type>
+        <role-type>discrete-measure</role-type>
+        <role-type>discrete-dimension</role-type>
+      </role-spec>
+      <fields max-count="3"/>
+      <tooltip resource-id="tip-label">Optional: up to three values to show on each place</tooltip>
+    </encoding>
+  </worksheet-extension>
+  <resources>
+    <resource id="name">
+      <text locale="en_US">Gettin' Mappy (test)</text>
+    </resource>
+    <resource id="tip-location">
+      <text locale="en_US">Places, for example State/Province. Also anything in a grid or a parliament chart</text>
+    </resource>
+    <resource id="tip-color">
+      <text locale="en_US">Optional: a measure like Profit Ratio, or a category like Region</text>
+    </resource>
+    <resource id="tip-size">
+      <text locale="en_US">Optional: sizes the squares, or sets the seats in a parliament chart</text>
+    </resource>
+    <resource id="tip-label">
+      <text locale="en_US">Optional: up to three values to show on each place</text>
+    </resource>
+  </resources>
+</manifest>

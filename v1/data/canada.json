@@ -1,0 +1,17 @@
+{"id":"canada","name":"Canada","hexOdd":1,
+"places":[
+{"id":"CA-AB","code":"AB","name":"Alberta","alias":["Alta","Alb"],"t":[1,1]},
+{"id":"CA-BC","code":"BC","name":"British Columbia","alias":["B C","Brit Columbia","Brit Col","Colombie-Britannique","Colombie Britannique"],"t":[0,1]},
+{"id":"CA-MB","code":"MB","name":"Manitoba","alias":["Man","Manit"],"t":[3,1]},
+{"id":"CA-NB","code":"NB","name":"New Brunswick","alias":["N Brunswick","N B","Nouveau-Brunswick","Nouveau Brunswick"],"t":[6,1]},
+{"id":"CA-NL","code":"NL","name":"Newfoundland and Labrador","alias":["Newfoundland","Nfld","Nfld and Labrador","Nfld and Lab","Newfoundland-Labrador","NF","NFL","Labrador","Newfoundland/Labrador","Terre-Neuve-et-Labrador","Terre-Neuve","Newfoundland Labrador","Terre Neuve et Labrador","Terre Neuve"],"t":[7,0]},
+{"id":"CA-NT","code":"NT","name":"Northwest Territories","alias":["NWT","N W T","North West Territories","Northwest Territory","The Northwest Territories","NW Territories","Territoires du Nord-Ouest","Territoires du Nord Ouest"],"t":[1,0]},
+{"id":"CA-NS","code":"NS","name":"Nova Scotia","alias":["N Scotia","N S","Nouvelle-Écosse"],"t":[7,2]},
+{"id":"CA-NU","code":"NU","name":"Nunavut","alias":["Nun","Nvt","Nunavut Territory"],"t":[2,0]},
+{"id":"CA-ON","code":"ON","name":"Ontario","alias":["Ont"],"t":[4,1]},
+{"id":"CA-PE","code":"PE","name":"Prince Edward Island","alias":["PEI","P E I","Prince Edward Is","Pr Edward Island","Île-du-Prince-Édouard","Île du Prince Édouard"],"t":[7,1]},
+{"id":"CA-QC","code":"QC","name":"Quebec","alias":["Que","PQ","Province of Quebec","Quebec Province","Province du Québec"],"t":[5,1]},
+{"id":"CA-SK","code":"SK","name":"Saskatchewan","alias":["Sask"],"t":[2,1]},
+{"id":"CA-YT","code":"YT","name":"Yukon","alias":["Yukon Territory","YK","Yuk","The Yukon","Yukon Terr","Territoire du Yukon"],"t":[0,0]}
+],
+"callouts":["CA-PE","CA-NS"]}
