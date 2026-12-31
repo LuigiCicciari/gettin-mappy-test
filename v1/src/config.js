@@ -5,12 +5,14 @@
   'use strict';
 
   const MAPS = ['auto', 'us-states', 'us-canada', 'canada', 'world', 'periodic', 'grid', 'parliament'];
+  const LISTS = ['all', 'un', 'iso', 'wb'];
   const STYLES = ['square', 'hex', 'circle', 'sized', 'shape'];
   const PALETTES = ['blue-orange', 'purple-green', 'blue', 'orange', 'purple', 'gray'];
 
   const DEFAULTS = {
     v: 1,
     map: 'auto',
+    list: 'all',                // which country list the world map follows
     style: 'square',
     viewerSwitch: false,        // viewers get style buttons
     styleParam: '',             // a parameter whose value names the style
@@ -34,7 +36,7 @@
   const orBlank = f => v => v === '' ? '' : f(v);
 
   const RULES = {
-    map: one(MAPS), style: one(STYLES), viewerSwitch: bool, styleParam: text(200), tooltip: bool, change: text(300),
+    map: one(MAPS), list: one(LISTS), style: one(STYLES), viewerSwitch: bool, styleParam: text(200), tooltip: bool, change: text(300),
     color: { palette: one(PALETTES), mode: one(['steps', 'smooth']), steps: whole(3, 7), mid: orBlank(num(-1e15, 1e15)), reverse: bool, single: hex },
     label: { name: one(['code', 'name', 'none']), value: bool, size: one(['small', 'normal', 'large']), callouts: bool, arrows: bool },
     look: { gap: num(0, 30), corner: num(0, 50), border: hex, background: orBlank(hex), empty: bool },
@@ -61,5 +63,5 @@
     return out;
   }
 
-  return { DEFAULTS, MAPS, STYLES, PALETTES, merge };
+  return { DEFAULTS, MAPS, LISTS, STYLES, PALETTES, merge };
 });

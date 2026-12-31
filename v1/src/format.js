@@ -29,6 +29,12 @@
   // Where each control's setting lives.
   const HOME = { single: 'color', border: 'look', background: 'look' };
   const CHECKS = { colorReverse: ['color', 'reverse'], labelValue: ['label', 'value'], labelCallouts: ['label', 'callouts'], labelArrows: ['label', 'arrows'], lookEmpty: ['look', 'empty'], legendShow: ['legend', 'show'] };
+  const LIST_HINTS = {
+    all: 'Every place that commonly has data, including Taiwan and Kosovo.',
+    un: 'UN names. Taiwan is drawn with China and Kosovo with Serbia.',
+    iso: 'ISO names. Kosovo has no official code, so it is drawn with Serbia.',
+    wb: 'World Bank names, such as West Bank and Gaza. Taiwan and Vatican City are not on its list, so they are left out.'
+  };
   const SELECTS = { colorMode: ['color', 'mode'], labelName: ['label', 'name'], labelSize: ['label', 'size'], legendPos: ['legend', 'pos'] };
   const NUMBERS = { colorSteps: ['color', 'steps'], lookGap: ['look', 'gap'], lookCorner: ['look', 'corner'], seatCount: ['seats', 'count'] };
   const BUTTONS = ['save', 'apply', 'cancel', 'reset'];
@@ -350,6 +356,7 @@
   function fill() {
     const c = draft;
     $('map').value = c.map;
+    $('list').value = c.list;
     pick('palette', c.color.palette);
     Object.keys(CHECKS).forEach(id => { $(id).checked = c[CHECKS[id][0]][CHECKS[id][1]]; });
     Object.keys(SELECTS).forEach(id => { $(id).value = c[SELECTS[id][0]][SELECTS[id][1]]; });
@@ -377,6 +384,7 @@
   function read() {
     const c = copy(draft);
     c.map = $('map').value;
+    c.list = $('list').value;
     c.color.palette = picked('palette');
     Object.keys(CHECKS).forEach(id => { c[CHECKS[id][0]][CHECKS[id][1]] = $(id).checked; });
     Object.keys(SELECTS).forEach(id => { c[SELECTS[id][0]][SELECTS[id][1]] = $(id).value; });
@@ -412,6 +420,9 @@
         : m === 'periodic' ? 'One tile for each element. Use names or symbols, like Gold or Au.'
           : m === 'grid' ? 'Any names, in any layout you like.' : '';
 
+    $('listRow').hidden = m !== 'world';
+    $('listHint').textContent = LIST_HINTS[$('list').value] || '';
+
     // Style
     const param = $('styleParam').value, shapeLost = noShape && style === 'shape';
     document.querySelector('input[name="style"][value="shape"]').disabled = noShape;
@@ -425,11 +436,11 @@
         : 'The parameter\'s value picks the style: square, hex, circle, sized or shape.';
 
     // The names were checked against the map that was showing when the window opened.
-    const moved = m === 'grid' && $('gridText').value !== original.grid.text, same = m === info.map && !moved, n = same ? info.open.filter(v => !has(draft.names || {}, v)).length : 0;
+    const moved = m === 'grid' && $('gridText').value !== original.grid.text, relist = m === 'world' && $('list').value !== original.list, same = m === info.map && !moved && !relist, n = same ? info.open.filter(v => !has(draft.names || {}, v)).length : 0;
     $('nameRows').hidden = $('nameSummary').hidden = !same;
     $('nameHint').hidden = !same || !info.rows.length;
     $('nameLegend').textContent = !same || n ? 'Names that didn\'t match' : 'Matching names';
-    show('nameOther', same ? '' : (moved ? 'You changed your grid.' : 'You picked a different map.') + ' Save and close, then open Format again to check its names.');
+    show('nameOther', same ? '' : (moved ? 'You changed your grid.' : relist && m === info.map ? 'You picked a different country list.' : 'You picked a different map.') + ' Save and close, then open Format again to check its names.');
     $('nameAlertText').textContent = '! ' + n + (info.more ? ' or more' : '') + (n === 1 ? ' name' : ' names') + ' didn\'t match.';
     $('nameAlert').hidden = !n || house;
 

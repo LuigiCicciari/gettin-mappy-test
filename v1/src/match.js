@@ -33,6 +33,21 @@
     return { found, missing, left };
   }
 
+  // A country list leaves some places out and names others its own way. Every other spelling keeps working.
+  function withList(set, list) {
+    if (!list) return set;
+    const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+    return Object.assign({}, set, { places: set.places.filter(p => !has(list.out, p.id)).map(p => has(list.names, p.id) ? Object.assign({}, p, { name: list.names[p.id], alias: [p.name].concat(p.alias || []) }) : p) });
+  }
+
+  // Land of a place that was left out is drawn with the country the list puts it in.
+  function shapesWithList(file, list) {
+    if (!list) return file;
+    const p = Object.assign({}, file.p);
+    Object.keys(list.out).forEach(k => { const to = list.out[k], one = to && file.j && file.j[to + '+' + k]; delete p[k]; if (one) p[to] = one; });
+    return Object.assign({}, file, { p });
+  }
+
   // The set that recognizes the most values. On a tie, spelling codes exactly counts (Li is lithium, LI is Liechtenstein),
   // then the earlier set wins. Plain numbers say nothing about the map: 12 could be a month, a state or magnesium.
   function detect(sets, values, fixes) {
@@ -80,5 +95,5 @@
     return out;
   }
 
-  return { norm, index, match, detect, parseGrid };
+  return { norm, index, match, detect, parseGrid, withList, shapesWithList };
 });

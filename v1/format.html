@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>Gettin' Mappy: Format</title>
-  <link rel="stylesheet" href="css/format.css?v=1">
+  <link rel="stylesheet" href="css/format.css?v=2">
 </head>
 <body>
   <header>
@@ -25,6 +25,10 @@
         <legend>Map</legend>
         <label class="field">Which map <select id="map" aria-describedby="mapHint"></select></label>
         <p class="hint" id="mapHint"></p>
+        <div id="listRow">
+          <label class="field">Country list <select id="list" aria-describedby="listHint"><option value="all">All places</option><option value="un">United Nations</option><option value="iso">ISO country codes</option><option value="wb">World Bank</option></select></label>
+          <p class="hint" id="listHint"></p>
+        </div>
         <p class="note warn" id="nameAlert" hidden><span id="nameAlertText"></span> <button type="button" class="linkbtn" id="goNames">See them below</button></p>
       </fieldset>
 
@@ -156,9 +160,9 @@
   </footer>
 
   <script src="lib/tableau.extensions.1.latest.min.js"></script>
-  <script src="src/boot.js?v=1"></script>
-  <script src="src/config.js?v=1"></script>
-  <script src="src/match.js?v=1"></script>
-  <script src="src/format.js?v=1"></script>
+  <script src="src/boot.js?v=2"></script>
+  <script src="src/config.js?v=2"></script>
+  <script src="src/match.js?v=2"></script>
+  <script src="src/format.js?v=2"></script>
 </body>
 </html>

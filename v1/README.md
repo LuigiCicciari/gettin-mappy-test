@@ -61,10 +61,29 @@ Put a dimension such as Sub-Category on Location and a measure such as Sales on 
 
 Viewers can't change the style unless you allow it. Turn on the style buttons in Format → Viewers, or pick a string parameter there with values such as Squares, Hexes, Circles, Sized squares and Real shapes.
 
+## Countries and borders
+
+Governments don't all agree on borders or on which places are countries, so here is what the world map follows. Last checked: December 31, 2026.
+
+**Borders** follow the United Nations. Crimea is drawn with Ukraine and the Golan Heights with Syria. Western Sahara is blank. Kashmir is drawn along today's lines of control, which the UN treats as unsettled.
+
+**Which places get a tile, and their names,** is the author's choice in Format → Map → Country list:
+
+| Country list | Taiwan | Kosovo | Vatican City | Names, for example |
+|---|---|---|---|---|
+| All places (default) | Own place | Own place | Own place | Palestine, South Korea |
+| United Nations | Drawn with China | Drawn with Serbia | Own place | State of Palestine, Republic of Korea |
+| ISO country codes | Own place | Drawn with Serbia | Own place | Palestine, State of; Korea, Republic of |
+| World Bank | Left out | Own place | Left out | West Bank and Gaza; Korea, Rep. |
+
+A place of its own means data can go there. It isn't a statement about its status. When a list leaves out a place that is in your data, its numbers are never added to another country for you. The name shows up under "Names that didn't match" while you edit, and you decide.
+
+Every spelling keeps working with every list, and old names do too, so Turkey still finds Türkiye. The lists are checked before each release, and changes are noted in [CHANGELOG.md](CHANGELOG.md).
+
 ## Good to know
 
 - Tableau Cloud leaves extensions that load from the web out of image exports, and may leave them blank in PDF and PowerPoint files.
-- Borders are simplified for dashboards. They are not for legal or survey use, and they don't take a position on any dispute.
+- Borders are simplified for dashboards and are not for legal or survey use. See [Countries and borders](#countries-and-borders).
 - On the world map, some very small countries are too small to see as real shapes. The other styles show them all at the same size.
 - US maps cover the 50 states and DC. Puerto Rico is on the world map. Some smaller territories, such as Guam, Bermuda and Macao, aren't on any map yet.
 - "Georgia" is the state on the US maps and the country on the world map.

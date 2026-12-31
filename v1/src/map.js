@@ -33,7 +33,7 @@
 
   // Files sit beside this page. A failed load is not remembered, so the next draw tries again.
   function file(name) {
-    if (!files.has(name)) files.set(name, fetch('data/' + name + '.json?v=1').then(r => { if (!r.ok) throw new Error(name + ' ' + r.status); return r.json(); }).catch(e => { files.delete(name); throw e; }));
+    if (!files.has(name)) files.set(name, fetch('data/' + name + '.json?v=2').then(r => { if (!r.ok) throw new Error(name + ' ' + r.status); return r.json(); }).catch(e => { files.delete(name); throw e; }));
     return files.get(name);
   }
 
@@ -57,6 +57,8 @@
       map = set ? set.id : 'none';
     } else if (map === 'grid') set = GMMatch.parseGrid(cfg.grid.text);
     else if (map !== 'parliament') set = await file(map);
+    const list = map === 'world' && cfg.list !== 'all' ? (await file('lists'))[cfg.list] : null;
+    if (list) set = GMMatch.withList(set, list);
     const v = { map, set, names, data, places: new Map(), missing: [], style: null, where: new Map() };
     if (map === 'parliament') {
       v.style = 'parliament';
@@ -71,7 +73,7 @@
       const want = cfg.viewerSwitch && picked || styleFromParam() || cfg.style;
       v.styles = allowed;
       v.style = allowed.includes(want) ? want : 'square';
-      if (v.style === 'shape') v.file = await file(map + '.shapes');
+      if (v.style === 'shape') v.file = GMMatch.shapesWithList(await file(map + '.shapes'), list);
     }
     // One color scale for the whole map.
     const es = Array.from(v.places.values());
