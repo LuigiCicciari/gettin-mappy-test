@@ -123,7 +123,7 @@
 {"id":"NAM","code":"NAM","name":"Namibia","alias":["NA","Republic of Namibia","South West Africa"],"t":[14,15]},
 {"id":"NRU","code":"NRU","name":"Naoero","alias":["NR","Nauru","Republic of Nauru"],"t":[29,9]},
 {"id":"NPL","code":"NPL","name":"Nepal","alias":["NP"],"t":[21,6]},
-{"id":"NLD","code":"NLD","name":"Netherlands","alias":["NL","The Netherlands","Netherlands, The","Holland","Kingdom of the Netherlands","Netherlands (the)","Netherlands (Kingdom of the)"],"t":[9,2]},
+{"id":"NLD","code":"NLD","name":"Netherlands","alias":["NL","The Netherlands","Netherlands, The","Holland","Kingdom of the Netherlands","Netherlands (the)","Netherlands (Kingdom of the)","Netherlands, Kingdom of the"],"t":[9,2]},
 {"id":"NZL","code":"NZL","name":"New Zealand","alias":["NZ","Aotearoa","Aotearoa New Zealand"],"t":[29,15]},
 {"id":"NIC","code":"NIC","name":"Nicaragua","alias":["NI","Republic of Nicaragua"],"t":[1,8]},
 {"id":"NER","code":"NER","name":"Niger","alias":["NE","Republic of the Niger","Republic of Niger","The Niger","Niger (the)"],"t":[12,11]},

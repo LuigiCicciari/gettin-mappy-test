@@ -11,9 +11,20 @@
 
   function localeOf(spec) { const o = {}; if (spec) for (const k of LOCALE_KEYS) if (spec[k] !== undefined) o[k] = spec[k]; return o; }
 
+  // Formats such as +5% or \u25BC5% carry their own sign marks. They are read as signs, never as a currency.
+  const UP = /^[+\u25B2\u25B3\u25B4\u2191\u2B06]\uFE0F?\s*|\s*[\u25B2\u25B3\u25B4\u2191\u2B06]\uFE0F?$/g, DOWN = /^[\u25BC\u25BD\u25BE\u2193\u2B07]\uFE0F?\s*|\s*[\u25BC\u25BD\u25BE\u2193\u2B07]\uFE0F?$/g;
+  function plainSign(fv) {
+    if (typeof fv !== 'string') return fv;
+    const s = fv.trim(), up = s.replace(UP, '');
+    if (up !== s) return up;
+    const down = s.replace(DOWN, '');
+    return down === s ? fv : /[-\u2212(]/.test(down) ? down : '-' + down;
+  }
+
   // US-style values ("$1,234.56") are read first. Others ("1.234,56 €", "12,5 %", "1 234,56", "CHF 1'234.50") are read
   // with their own separators and currency position; when "1.234" could be either, the raw number decides.
   function parseFormatted(fv, raw) {
+    fv = plainSign(fv);
     const us = parseUS(fv);
     if (us && (raw === undefined || closeEnough(us.value, raw, us.spec))) return us;
     const alt = parseIntl(fv, raw);
@@ -163,7 +174,12 @@
   // A shorter version of a long number for a small tile: $457,688 becomes $458K.
   function short(v, spec) {
     const a = Math.abs(v);
-    if (!spec || spec.pct || spec.scale || a < 1000) return formatNumber(v, spec && spec.pct ? Object.assign({}, spec, { dec: 0 }) : Object.assign({}, spec, { dec: a < 10 && spec ? Math.min(1, spec.dec) : 0 }));
+    if (!spec || spec.pct || spec.scale || a < 1000) {
+      const x = spec && spec.pct ? a * 100 : spec && spec.scale ? a / SCALE[spec.scale] : a, max = spec ? spec.dec : 2;
+      // Below 1, two digits that count are kept, so -0.36% doesn't turn into 0%.
+      const dec = x > 0 && x < 1 ? Math.min(max, 1 - Math.floor(Math.log10(x))) : x < 10 && !(spec && spec.pct) ? Math.min(1, max) : 0;
+      return formatNumber(v, Object.assign({}, spec, { dec }));
+    }
     const u = a >= 999.5e6 ? 'B' : a >= 999.5e3 ? 'M' : 'K', x = a / SCALE[u];
     return formatNumber(v, Object.assign({}, spec, { scale: u, dec: x < 9.95 ? 1 : 0 }));
   }

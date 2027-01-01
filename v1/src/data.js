@@ -98,9 +98,10 @@
     if (F.size && !F.size.measure) F.size = null;
 
     const groups = new Map();
+    let blank = 0;
     if (F.location) t.rows.forEach((r, i) => {
       const dv = r[F.location.index];
-      if (isNull(dv)) return;
+      if (isNull(dv)) { blank++; return; }
       const k = text(dv);
       if (!groups.has(k)) groups.set(k, { name: k, ids: [], rows: [] });
       const g = groups.get(k);
@@ -124,7 +125,7 @@
       return { names: list.map(g => g.name), ids: list.flatMap(g => g.ids), color: read(F.color, rows), size: read(F.size, rows), labels: F.labels.map(f => read(f, rows)), change: read(F.change, rows) };
     };
     return {
-      fields: F, groups, entry, mixed, rowCount: t.rows.length,
+      fields: F, groups, entry, mixed, blank, rowCount: t.rows.length,
       has: { location: sh.location.length > 0, color: sh.color.length > 0, size: sh.size.length > 0, label: sh.label.length > 0 },
       colorKind: F.color ? F.color.measure ? 'measure' : 'dimension' : 'none',
       changeFields: change.map(f => ({ name: f.name, label: f.clean }))

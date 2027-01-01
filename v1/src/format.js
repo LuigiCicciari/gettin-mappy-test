@@ -132,7 +132,8 @@
   // Stops on a color code that can't be read, and takes the author to it.
   function checkColors() {
     const bad = document.querySelector('.colorctl input[aria-invalid="true"]');
-    if (!bad || bad.matches(':disabled')) return true;
+    // A box that is hidden for this style can't be fixed there, and its last good color is kept.
+    if (!bad || bad.matches(':disabled') || bad.closest('.colorrow').hidden) return true;
     showTab('t-' + bad.closest('[role="tabpanel"]').id.slice(4));
     bad.focus();
     say('That color code can\'t be read. Use a code like #1F5F99.', true);
@@ -404,10 +405,12 @@
   // Shows what applies to this map. Anything with no effect right now is greyed out, with the reason beside it.
   function refresh() {
     const m = mapNow(), house = m === 'parliament', noShape = m === 'periodic' || m === 'grid', style = draft.style;
+    // A parameter or the viewers' buttons can show any style, so the settings for all of them stay open.
+    const any = !!$('styleParam').value || $('viewerSwitch').checked;
     const off = (id, no) => { $(id).disabled = no; const l = $(id).closest('label'); if (l) l.classList.toggle('dim', no); };
 
-    $('borderRow').hidden = house || style !== 'shape' || noShape;
-    ['styleBox', 'viewerStyle', 'tileLook', 'emptyRow', 'lossRow', 'nameBox'].forEach(id => { $(id).hidden = house; });
+    $('borderRow').hidden = house || (style !== 'shape' && !any) || noShape;
+    ['styleBox', 'viewerStyle', 'tileLook', 'emptyRow', 'nameBox'].forEach(id => { $(id).hidden = house; });
     $('seatBox').hidden = !house;
     $('gridBox').hidden = m !== 'grid';
     $('calloutRow').hidden = !!m && !REAL.includes(m);
@@ -436,7 +439,7 @@
         : 'The parameter\'s value picks the style: square, hex, circle, sized or shape.';
 
     // The names were checked against the map that was showing when the window opened.
-    const moved = m === 'grid' && $('gridText').value !== original.grid.text, relist = m === 'world' && $('list').value !== original.list, same = m === info.map && !moved && !relist, n = same ? info.open.filter(v => !has(draft.names || {}, v)).length : 0;
+    const moved = m === 'grid' && $('gridText').value !== original.grid.text, relist = m === 'world' && $('list').value !== original.list, same = m === info.map && !moved && !relist, n = same ? info.open.filter(v => !(has(draft.names || {}, v) && (draft.names[v] === '' || info.places.some(p => p.id === draft.names[v])))).length : 0;
     $('nameRows').hidden = $('nameSummary').hidden = !same;
     $('nameHint').hidden = !same || !info.rows.length;
     $('nameLegend').textContent = !same || n ? 'Names that didn\'t match' : 'Matching names';
@@ -463,23 +466,23 @@
     paintPalettes();
 
     // Labels
-    const sides = style === 'shape' && m !== 'world', loss = info.colorKind === 'measure';
+    const sides = (style === 'shape' || any) && m !== 'world', loss = house ? scaled : info.colorKind === 'measure';
     off('labelCallouts', !sides);
     off('labelArrows', !loss);
-    $('lossHint').textContent = loss ? 'Shows wherever the number itself doesn\'t, so a loss is never only a color. Next to change arrows it is a minus sign.' : 'Only for a measure on Color.';
-    $('valueHint').textContent = house ? 'The number of seats, beside each name.' : 'From Label on the Marks card, or from Color when Label is empty.';
+    $('lossHint').textContent = loss ? 'Shows wherever the number itself doesn\'t, so a loss is never only a color. Next to change arrows it is a minus sign.' : house ? 'Only when a measure other than the seats is on Color.' : 'Only for a measure on Color.';
+    $('valueHint').textContent = house ? 'The number of seats, beside each name.' : 'From Label on the Marks card, or from Color when Label is empty. Sized squares and the list at the side have room for the first one only.';
     $('calloutHint').textContent = style === 'shape' && !sides ? 'Not on the world map, which has too many small places to list.' : sides ? 'Places too small to hold a label, such as Rhode Island, get one at the side with a line.' : 'Only for Real shapes. The other styles have room for a label on every tile.';
     const change = $('change').value;
     $('change').disabled = !info.changeFields.length && !change;
     $('changeHint').textContent = !info.changeFields.length ? 'To show a change, put its field on Label or Tooltip on the Marks card first.'
       : change && !info.changeFields.some(f => f.name === change) ? 'That field is not on Label or Tooltip now. Put it back, or pick another.'
-        : 'Lists the measures on Label and Tooltip. Above zero shows ▲, below zero shows ▼.';
+        : 'Lists the measures on Label and Tooltip. Above zero shows ▲, below zero shows ▼.' + (house ? ' It shows beside the seat numbers, so it needs Show the number, and up to 10 parties with room for their names.' : '');
 
     // Look
-    const shaped = style === 'shape' && !noShape;
+    const shaped = style === 'shape' && !noShape && !any;
     off('lookGap', shaped);
-    off('lookCorner', !['square', 'sized'].includes(style));
-    $('tileHint').textContent = shaped ? 'Real shapes keep their own borders, so these two don\'t apply.' : style === 'hex' || style === 'circle' ? 'Rounded corners are only for squares.' : '';
+    off('lookCorner', !['square', 'sized'].includes(style) && !any);
+    $('tileHint').textContent = shaped ? 'Real shapes keep their own borders, so these two don\'t apply.' : any ? 'Space is for every style but Real shapes. Rounded corners are for squares.' : style === 'hex' || style === 'circle' ? 'Rounded corners are only for squares.' : '';
     ['legendPos', 'legendTitle'].forEach(id => off(id, !$('legendShow').checked));
 
     // Parliament

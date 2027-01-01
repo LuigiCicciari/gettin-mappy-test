@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '1.0.0', KEY = 'gm-config';
+  const VERSION = '1.0.0', KEY = 'gm-config', AUTO = 'gm-auto';
   const SETS = ['us-states', 'canada', 'us-canada', 'world', 'periodic'];
   const STYLE_NAMES = { square: 'Squares', hex: 'Hexes', circle: 'Circles', sized: 'Sized squares', shape: 'Real shapes' };
   const NS = 'http://www.w3.org/2000/svg';
@@ -33,7 +33,7 @@
 
   // Files sit beside this page. A failed load is not remembered, so the next draw tries again.
   function file(name) {
-    if (!files.has(name)) files.set(name, fetch('data/' + name + '.json?v=2').then(r => { if (!r.ok) throw new Error(name + ' ' + r.status); return r.json(); }).catch(e => { files.delete(name); throw e; }));
+    if (!files.has(name)) files.set(name, fetch('data/' + name + '.json?v=3').then(r => { if (!r.ok) throw new Error(name + ' ' + r.status); return r.json(); }).catch(e => { files.delete(name); throw e; }));
     return files.get(name);
   }
 
@@ -47,14 +47,35 @@
     return Object.keys(words).find(k => words[k].includes(v)) || null;
   }
 
+  // The map Automatic found is remembered, and saved in the workbook while editing, so a viewer's filter can't swap it.
+  // Each answer is saved once per session at most, so that Undo isn't undone.
+  let found = null;
+  const savedOnce = new Set();
+  const held = () => found || tableau.extensions.settings.get(AUTO) || null;
+  function hold(id) {
+    found = id;
+    if (!authoring() || savedOnce.has(id) || tableau.extensions.settings.get(AUTO) === id) return;
+    savedOnce.add(id);
+    try { tableau.extensions.settings.set(AUTO, id); later(tableau.extensions.settings.saveAsync()); } catch (e) { /* kept for this session only */ }
+  }
+
+  // Category looks last for the session, per field.
+  const looks = new Map();
+  function categories(field, names) {
+    if (!looks.has(field)) looks.set(field, new Map());
+    return GMColor.categoryScale(names, looks.get(field));
+  }
+  const parties = () => categories('seats ' + data.fields.location.name, view.plan.ids);
+
   async function resolve() {
     const data = loaded;
     data.mixed.clear();
     const names = data.has.location ? Array.from(data.groups.keys()) : [];
     let set = null, map = cfg.map;
     if (map === 'auto') {
-      set = GMMatch.detect(await Promise.all(SETS.map(file)), names, cfg.names);
+      set = GMMatch.detect(await Promise.all(SETS.map(file)), names, cfg.names, held());
       map = set ? set.id : 'none';
+      if (set && names.length) hold(map);
     } else if (map === 'grid') set = GMMatch.parseGrid(cfg.grid.text);
     else if (map !== 'parliament') set = await file(map);
     const list = map === 'world' && cfg.list !== 'all' ? (await file('lists'))[cfg.list] : null;
@@ -73,15 +94,17 @@
       const want = cfg.viewerSwitch && picked || styleFromParam() || cfg.style;
       v.styles = allowed;
       v.style = allowed.includes(want) ? want : 'square';
-      if (v.style === 'shape') v.file = GMMatch.shapesWithList(await file(map + '.shapes'), list);
+      // Without the shapes the map falls back to squares, so viewers keep a map and the style buttons.
+      if (v.style === 'shape') try { v.file = GMMatch.shapesWithList(await file(map + '.shapes'), list); } catch (e) { v.style = 'square'; v.lost = true; }
     }
     // One color scale for the whole map.
     const es = Array.from(v.places.values());
     v.scale = !data.fields.color ? null : data.fields.color.measure
       ? GMColor.measureScale(es.map(e => e.color && e.color.v), Object.assign({}, cfg.color))
-      : GMColor.categoryScale(es.map(e => e.color && e.color.f).filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
+      : categories(data.fields.color.name, es.map(e => e.color && e.color.f).filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
     const top = es.reduce((m, e) => Math.max(m, e.size && e.size.v > 0 ? e.size.v : 0), 0);
-    v.sizes = data.fields.size && top > 0 ? new Map(Array.from(v.places).map(([id, e]) => [id, e.size && e.size.v > 0 ? e.size.v / top : 0])) : null;
+    v.sizes = data.fields.size ? new Map(Array.from(v.places).map(([id, e]) => [id, e.size && e.size.v > 0 ? e.size.v / top : 0])) : null;
+    v.below = data.fields.size ? Array.from(v.places.values()).filter(e => e.size && e.size.v < 0).map(e => e.names[0]) : [];
     v.topSize = top;
     return v;
   }
@@ -101,6 +124,12 @@
     return (c.v > 0 ? '\u25B2 ' : c.v < 0 ? '\u25BC ' : '\u2013 ') + t;
   }
 
+  // A whole number is the last resort, and never a 0 that hides a change.
+  function changeWhole(e, t) {
+    const s = Object.assign({}, data.fields.change.spec, { dec: 0 }), v = GMNumbers.formatNumber(Math.abs(e.change.v), s);
+    return /[1-9]/.test(v) && data.fields.change.spec ? [t.slice(0, 2) + v] : [];
+  }
+
   const marked = (l, mark) => ({ bold: true, name: l.name, t: l.t.length ? l.t.map(s => s + ' ' + mark) : [mark], last: (l.last || []).concat(l.t.length ? [mark] : []) });
 
   // Text for a tile, from longest to shortest, so each line can use the longest version that fits.
@@ -109,7 +138,7 @@
     const lead = tick + (sym ? sym + ' ' : '');
     // The last resort is the symbol by itself, so a small place never relies on color alone.
     if (L.name !== 'none') out.push({ bold: true, name: L.name === 'name', t: (L.name === 'name' ? [lead + place.name] : []).concat(lead + place.code), last: sym ? [tick + sym, sym] : tick ? ['\u2713'] : [] });
-    else if (lead) out.push({ bold: true, t: [lead.trim()] });
+    else if (lead) out.push({ bold: true, t: [lead.trim()], last: sym ? [tick + sym, sym] : [] });
     if (!e) return out;
     const F = data.fields, both = (c, f) => c ? c.v == null ? [c.f] : [c.f, GMNumbers.short(c.v, f.spec)] : null;
     if (L.value) {
@@ -119,9 +148,10 @@
     // A loss whose number isn't written gets a mark, so it never shows by color alone. Next to change arrows it is a minus, not an arrow.
     if (L.arrows && F.color && F.color.measure && e.color && e.color.v < 0) {
       out.mark = F.change ? '\u2212' : '\u25BC';
-      if (!L.value || F.labels.length) { if (out[0] && out[0].bold) out[0] = marked(out[0], out.mark); else out.unshift(marked({ bold: true, t: [] }, out.mark)); }
+      // A format without a sign, or a loss that rounds to 0%, doesn't show the loss either.
+      if (!L.value || F.labels.length || !/[-\u2212(\u25BC\u25BD\u2193]/.test(e.color.f) || !/[-\u2212(]/.test(GMNumbers.short(e.color.v, F.color.spec))) { if (out[0] && out[0].bold) out[0] = marked(out[0], out.mark); else out.unshift(marked({ bold: true, t: [] }, out.mark)); }
     }
-    if (F.change && e.change && e.change.v != null) out.push({ t: [changeText(e), changeText(e, true)], change: true });
+    if (F.change && e.change && e.change.v != null) out.push({ t: [changeText(e), changeText(e, true)].concat(changeWhole(e, changeText(e))), change: true });
     return out;
   }
 
@@ -193,9 +223,9 @@
       if (!all && size - 0.5 >= MIN) continue;
       if (!chosen.length) return 0;
       if (lines.mark && !lines.quiet && (chosen.slice(0, Math.max(1, room)).every(c => !c.l.value || c.s == null))) {
-        const short = [marked(lines[0], lines.mark)].concat(lines.filter(l => l.change));
+        const short = [marked(lines[0].bold ? lines[0] : { t: [] }, lines.mark)].concat(lines.filter(l => l.change));
         short.quiet = short.mark = lines.mark;
-        if (cfg.label.value && !data.fields.labels.length && lines[0].bold) return putText(g, short, it, px, color);
+        if (cfg.label.value && !data.fields.labels.length) return putText(g, short, it, px, color);
       }
       if (chosen[0].s == null) return lines[0].last && lines[0].last.length ? putText(g, withLast(lines.slice(0, 1)), it, px, color) : 0;
       return write(g, chosen.filter(c => c.s != null).sort((a, b) => rank(a.l) - rank(b.l)).slice(0, Math.max(1, room)), it, size, color);
@@ -224,9 +254,10 @@
     return ink;
   }
 
-  function draw() {
+  function draw(tight) {
     if (!view) return;
-    const at = document.activeElement, inside = at && root.contains(at), styleAt = inside && at.dataset.style, hadFocus = inside && !!at.closest('.pl, .gm-empty');
+    view.tight = tight === true;
+    const at = document.activeElement, inside = at && root.contains(at), styleAt = inside && at.dataset.style, noteAt = inside && !!at.closest('.gm-note'), hadFocus = inside && !!at.closest('.pl, .gm-empty');
     const bg = cfg.look.background || '';
     const page = forced.matches ? canvasColor() : bg || '#FFFFFF', pageInk = GMColor.ink(page);
     root.style.background = bg;
@@ -250,11 +281,15 @@
     kids.push(live);
     root.replaceChildren(...kids);
     if (styleAt) { const b = root.querySelector('.gm-switch [data-style="' + styleAt + '"]'); if (b) b.focus({ preventScroll: true }); }
+    if (noteAt) { const b = root.querySelector('.gm-note button'); if (b) b.focus({ preventScroll: true }); }
+    if (none && live.textContent !== none) live.textContent = none;
+    else if (!none && live.textContent && !selected.size && !/picked$/.test(live.textContent)) live.textContent = '';
     if (none) { drawn = ''; if (hadFocus) root.querySelector('.gm-empty').focus({ preventScroll: true }); return; }
     const w = Math.max(40, stage.clientWidth), h = Math.max(40, stage.clientHeight);
     drawn = root.clientWidth + 'x' + root.clientHeight;
-    const s = svg('svg', { viewBox: '0 0 ' + w + ' ' + h, role: 'group', 'aria-label': (view.map === 'parliament' ? 'Parliament chart' : 'Map') + '. Use the arrow keys to move and Enter to pick.' });
+    const s = svg('svg', { viewBox: '0 0 ' + w + ' ' + h, role: 'group', tabindex: -1, 'aria-label': (view.map === 'parliament' ? 'Parliament chart' : 'Map') + '. Use the arrow keys to move and Enter to pick.' });
     view.items = view.map === 'parliament' ? drawSeats(s, w, h, page) : drawPlaces(s, w, h, page, pageInk);
+    if (!view.items) { view.items = []; return draw(true); }
     stage.append(s);
     if (!view.items.some(i => i.id === focusId)) focusId = view.items.length ? (view.items.find(i => i.has) || view.items[0]).id : null;
     view.items.forEach(i => i.node.setAttribute('tabindex', i.id === focusId ? 0 : -1));
@@ -277,7 +312,7 @@
     const under = svg('g'), over = svg('g'), lines = svg('g', { 'aria-hidden': 'true' });
     const shown = lay.items.filter(it => L.empty || view.places.has(it.id));
     const textFor = new Map(shown.map(it => [it.id, linesFor(view.places.get(it.id), byId.get(it.id))]));
-    const tilePx = it => Math.max(MIN, Math.min(it.rh * 0.36, 20)) * k;
+    const tilePx = it => Math.max(MIN, Math.min(it.rh * 0.36, 20) * k);
     const plan = style === 'shape' || style === 'sized' || !shown.length ? null : plans(shown.map(it => ({ it, lines: textFor.get(it.id) })), tilePx(shown[0]));
     const loosePx = it => !plan && cfg.label.name === 'name' ? Math.min(tilePx(it), 10.5 * k) : tilePx(it);
     shown.forEach(it => {
@@ -290,7 +325,7 @@
       else if (style === 'sized') {
         g.append(shape({ class: 'fill', fill: GMColor.mix(page, pageInk, 0.05), stroke: GMColor.mix(page, pageInk, 0.18) }));
         if (sized) g.append(svg('path', { d: it.mark, fill, stroke: edge(fill, page, pageInk) }));
-      } else g.append(shape({ class: 'fill', fill, stroke: edge(fill, page, pageInk) || (it.k ? L.border : null), 'stroke-width': it.k ? 0.8 : null }));
+      } else g.append(shape({ class: 'fill', fill, stroke: it.k && GMColor.contrast(L.border, page) >= 3 ? L.border : edge(fill, page, pageInk) || (it.k ? L.border : null), 'stroke-width': it.k ? 0.8 : null }));
       if (on) g.append(shape({ fill: 'none', stroke: pageInk, 'stroke-width': 2.5 }));
       // Text
       const text = textFor.get(it.id);
@@ -299,8 +334,8 @@
         else if (it.callout) calloutText(lines, over, g, text, it, base, pageInk, e ? fill : null);
         else {
           const lines1 = putText(g, text, it, it.k ? base : loosePx(it), e && fill ? GMColor.ink(fill) : pageInk, plan);
-          // A shape too small for any text still gets its symbol or mark, with an outline to lift it off the map.
-          if (!lines1 && it.k && e) {
+          // A place too small for any text still gets its symbol or mark, with an outline to lift it off the map.
+          if (!lines1 && e) {
             const s = (text.mark || symbolOf(e) || '') && ((on ? '\u2713' : '') + (symbolOf(e) || text.mark));
             if (s) over.append(svg('text', { x: it.cx, y: it.cy, fill: pageInk, stroke: page, 'stroke-width': 2.5, 'paint-order': 'stroke', 'font-size': MIN, 'font-weight': 600 }, s));
           }
@@ -329,7 +364,7 @@
   function sizedText(g, text, it, base, page, pageInk) {
     const px = Math.max(MIN, Math.min(base, it.side * 0.26)), small = Math.max(MIN, px * 0.9), halo = { fill: pageInk, stroke: page, 'stroke-width': 3, 'paint-order': 'stroke' };
     const o = it.side >= 40 ? oneLine(text, small, it.side - 6) : { s: null, valued: false };
-    const head = text[0] && text[0].bold ? needsMark(text, o) ? marked(text[0], text.mark) : text[0] : null;
+    const head = text[0] && text[0].bold ? needsMark(text, o) ? marked(text[0], text.mark) : text[0] : needsMark(text, o) ? marked({ t: [] }, text.mark) : null;
     if (head) {
       const all = head.t.concat(head.last || []), code = all.find(s => wide(s, px, true) <= it.side - 6) || (head.last || []).slice(-1)[0];
       if (code) g.append(svg('text', Object.assign({ x: it.left + Math.min(4, it.side * 0.1), y: it.top + px * 0.75, 'font-size': px, 'font-weight': 600, style: 'text-anchor:start' }, halo), code));
@@ -344,8 +379,9 @@
     const room = c.w - 16, head = text[0] && text[0].bold ? text[0] : null;
     let s = head ? head.t.find(q => wide(q, px, true) <= room) || head.t[head.t.length - 1] : '';
     const o = oneLine(text, px * 1.05, room - wide(s + ' ', px, true));
-    if (needsMark(text, o)) s += ' ' + text.mark;
-    if (o.s && wide(s + ' ' + o.s, px, true) <= room) s += ' ' + o.s;
+    const fits = o.s && wide(s + ' ' + o.s, px, true) <= room;
+    if (needsMark(text, { valued: fits && o.valued })) s = (head ? marked(head, text.mark).t : [text.mark]).find(q => wide(q + (fits ? ' ' + o.s : ''), px, true) <= room) || s + ' ' + text.mark;
+    if (fits) s += ' ' + o.s;
     s = s.trim();
     g.append(svg('rect', { class: 'hit', x: c.x, y: c.y - c.h / 2, width: c.w, height: c.h }));
     g.append(svg('text', { x: c.x + 14, y: c.y, fill: pageInk, 'font-size': px.toFixed(1), style: 'text-anchor:start' }, s));
@@ -360,28 +396,30 @@
   }
 
   // Names sit beside the seats when there is room. When there isn't, the legend shows even if it was turned off.
-  const seatNames = w => (cfg.label.name !== 'none' || cfg.label.value) && view.places.size <= 10 && w > 360;
+  const seatNames = w => !view.tight && (cfg.label.name !== 'none' || cfg.label.value) && view.places.size <= 10 && w > 360;
 
   function drawSeats(s, w, h, page) {
     const k = FONT[cfg.label.size], base = 13 * k, plan = view.plan, F = data.fields;
     const label = seatNames(root.clientWidth), named = cfg.label.name !== 'none';
-    const cat = view.scale && view.scale.kind === 'category' ? null : GMColor.categoryScale(plan.ids);
+    const cat = view.scale && view.scale.kind === 'category' ? null : parties();
     const names = plan.ids.map((id, i) => ({ id, e: view.places.get(id), n: plan.seats[i] }));
     const side = label ? Math.min(w * 0.24, names.reduce((m, p) => Math.max(m, wide('\u2713 \u25CF ' + p.id, base, true)), 0) + 14) : 6;
     const lay = GMLayout.parliament(plan.seats, { width: w, height: h, rows: cfg.seats.rows, side, top: label ? base * 2.6 : 4, bottom: 4 });
-    const items = [];
+    const items = [], boxes = [], over = svg('g', { 'aria-hidden': 'true' });
     names.forEach((p, i) => {
       const at = lay.groups[i];
       if (!at) return;
       // With a measure on Color its scale is used, except when that measure is what sets the seats.
       const byScale = view.scale && (view.scale.kind === 'category' || plan.src !== 'color');
-      const c = byScale ? { color: fillOf(p.e), symbol: symbolOf(p.e) } : cat.get(p.id);
+      const loss = cfg.label.arrows && byScale && view.scale.kind !== 'category' && p.e.color && p.e.color.v < 0 ? F.change ? '\u2212' : '\u25BC' : '';
+      const c = byScale ? { color: fillOf(p.e), symbol: symbolOf(p.e) || loss } : cat.get(p.id);
       const g = node(p.id, p.id, p.e);
       g.setAttribute('aria-label', [p.id, p.n + ' of ' + lay.total + ' seats'].concat(p.e.color && plan.src !== 'color' ? [p.e.color.f] : [], spokenChange(p.e)).join(', '));
       const on = selected.has(p.id);
       lay.seats.filter(q => q.g === i).forEach(q => g.append(svg('circle', { cx: q.x, cy: q.y, r: lay.r, fill: c.color ? selected.size && !on ? GMColor.mix(page, c.color, FADE) : c.color : 'none', stroke: on || !c.color ? 'var(--ink)' : edge(c.color, page, GMColor.ink(page)) || 'none', 'stroke-width': on ? 2 : 1 })));
       // Without names beside the seats, each seat carries its party's symbol, since colors repeat after eight.
       if (!label && c.color && c.symbol && lay.r >= 6) lay.seats.filter(q => q.g === i).forEach(q => g.append(svg('text', { x: q.x, y: q.y, fill: GMColor.ink(selected.size && !on ? GMColor.mix(page, c.color, FADE) : c.color), 'font-size': (lay.r * 1.1).toFixed(1) }, c.symbol)));
+      if (!label && c.symbol && lay.r < 6) over.append(svg('text', { x: at.mx, y: at.my, fill: 'var(--ink)', stroke: page, 'stroke-width': 3, 'paint-order': 'stroke', 'font-size': 11, 'font-weight': 600 }, c.symbol));
       if (label) {
         const right = Math.cos(at.a) > 0.25, left = Math.cos(at.a) < -0.25, lead = (on ? '\u2713 ' : '') + (c.symbol ? c.symbol + ' ' : '');
         let t = named ? lead + p.id : lead.trim();
@@ -389,6 +427,8 @@
         while (t.length > lead.length + 2 && wide(t, base, true) > room) t = t.slice(0, -2).trimEnd() + '\u2026';
         const style = 'text-anchor:' + (right ? 'start' : left ? 'end' : 'middle');
         const ly = Math.max(base * 0.7, at.y - base * (right || left ? 0.6 : cfg.label.value ? 1.5 : 0.6));
+        const lw = Math.max(wide(t, base, true), cfg.label.value ? wide(p.n + (F.change && p.e.change ? '  ' + changeText(p.e, true) : ''), base * 0.9) : 0), x0 = right ? at.x : left ? at.x - lw : at.x - lw / 2;
+        boxes.push({ x0, x1: x0 + lw, y0: ly - base * 0.5, y1: ly + base * (cfg.label.value ? 1.5 : 0.5), g });
         g.append(svg('text', { x: at.x, y: ly, fill: 'var(--ink)', 'font-size': base, 'font-weight': 600, style }, t));
         if (cfg.label.value) g.append(svg('text', { x: at.x, y: ly + base * 1.1, fill: 'var(--ink)', 'font-size': base * 0.9, style }, p.n + (F.change && p.e.change ? '  ' + changeText(p.e, true) : '')));
       }
@@ -396,7 +436,16 @@
       items.push({ id: p.id, cx: at.mx, cy: at.my, node: g, has: true, name: p.id, seats: true });
       p.color = c;
     });
-    view.parties = names.filter(p => p.color);
+    s.append(over);
+    // Names that would print over each other move up a little. If that isn't enough, symbols on the seats and the legend take over.
+    const cross = (a, z) => a.x0 < z.x1 && z.x0 < a.x1 && a.y0 < z.y1 && z.y0 < a.y1, put = [];
+    for (const a of boxes.sort((x, y) => y.y0 - x.y0)) {
+      let up = 0;
+      for (let hit; (hit = put.find(z => cross(a, z)));) { const d = a.y1 - hit.y0 + 1; a.y0 -= d; a.y1 -= d; up += d; }
+      if (up > base * 4 || a.y0 < 0 && up) return null;
+      if (up) a.g.querySelectorAll('text').forEach(x => x.setAttribute('y', x.getAttribute('y') - up));
+      put.push(a);
+    }
     if (lay.inner > 50) {
       const big = Math.min(34, lay.inner * 0.36) * k;
       s.append(svg('text', { x: lay.cx, y: lay.cy - big * 0.75, fill: 'var(--ink)', 'font-size': big, 'font-weight': 600 }, String(lay.total)), svg('text', { x: lay.cx, y: lay.cy, fill: 'var(--ink)', 'font-size': base * 0.9 }, 'seats'));
@@ -418,7 +467,7 @@
     const n = out.length;
     const byScale = view.map !== 'parliament' || sc && (sc.kind === 'category' || view.plan.src !== 'color');
     if (!byScale || view.map === 'parliament' && !sc) {
-      const cat = GMColor.categoryScale(view.plan.ids);
+      const cat = parties();
       view.plan.ids.forEach((id, i) => { if (view.plan.seats[i]) { const c = cat.get(id); out.push(key(c.color, id + ' ' + view.plan.seats[i], c.symbol)); } });
     } else if (sc && sc.kind === 'category') sc.cats.forEach(c => out.push(key(c.color, c.name, c.symbol)));
     else if (sc && sc.kind === 'steps') {
@@ -431,7 +480,7 @@
       k.prepend(f(sc.lo));
       out.push(k);
     }
-    if (view.style === 'sized' && view.sizes) out.push(el('span', { class: 'gm-key' }, 'Largest square: ' + GMNumbers.short(view.topSize, F.size.spec)));
+    if (view.style === 'sized' && view.sizes && view.topSize) out.push(el('span', { class: 'gm-key' }, 'Largest square: ' + GMNumbers.short(view.topSize, F.size.spec)));
     if (F.change && (view.map !== 'parliament' || cfg.label.value)) out.push(el('span', { class: 'gm-key' }, '\u25B2 up  \u25BC down'));
     if (view.set && (cfg.look.empty && view.set.places.some(p => !view.places.has(p.id)) || Array.from(view.places.values()).some(e => fillOf(e) == null))) out.push(key(null, 'No data', '', 'none'));
     return out.length > n ? el('div', { class: 'gm-legend' }, ...out) : null;
@@ -442,12 +491,8 @@
     view.styles.forEach(s => {
       if (s === 'sized' && !view.sizes) return;
       const b = el('button', { type: 'button', 'data-style': s, 'aria-pressed': String(s === view.style) }, STYLE_NAMES[s]);
-      b.addEventListener('click', async () => {
-        picked = s;
-        await refresh();
-        const again = root.querySelector('.gm-switch [data-style="' + s + '"]');
-        if (again) again.focus();
-      });
+      // Drawing puts the focus back on this button only if it is still here.
+      b.addEventListener('click', () => { picked = s; b.focus(); refresh(); });
       f.append(b);
     });
     return f;
@@ -477,6 +522,10 @@
     if (view.set && view.set.duplicates && view.set.duplicates.length) p.push('! Your grid repeats: ' + list(view.set.duplicates) + '. Only the first is used.');
     if (view.file) { const gone = view.set.places.filter(q => !view.file.p[q.id] && view.places.has(q.id)); if (gone.length) p.push('! Too small for real shapes: ' + list(gone.map(q => q.name)) + '. The other styles show them.'); }
     if (view.plan && view.plan.tooMany) p.push('! These values aren\'t whole seats, or there are more than 1,000, so they are scaled to ' + cfg.seats.count + '.');
+    if (view.lost) p.push('! Real shapes could not be loaded, so this shows squares. Check the connection and refresh.');
+    if (view.below.length && (view.style === 'sized' || view.map === 'parliament')) p.push('! Below zero on Size, so no ' + (view.map === 'parliament' ? 'seats' : 'square') + ': ' + list(view.below) + '.');
+    if (data.blank) p.push('! Left out: ' + data.blank + (data.blank === 1 ? ' row' : ' rows') + ' with nothing in Location.');
+    if (view.scale && view.scale.kind === 'category' && view.scale.cats.length > GMColor.LOOKS) p.push('! Color has more than ' + GMColor.LOOKS + ' values, so some look the same.');
     if (cfg.change && !data.fields.change) p.push('! The change field is no longer on Label or Tooltip.');
     if (!p.length) return null;
     const b = el('button', { type: 'button' }, 'Open Format');
@@ -550,17 +599,19 @@
   function send(at) {
     clearTimeout(hoverT);
     const ids = Array.from(selected).flatMap(idsOf), mark = ++own;
+    heardWhileOwn = 0;
     const tip = cfg.tooltip && at ? { tooltipAnchorPoint: at } : undefined;
     let p;
     try { p = ids.length ? sheet().selectTuplesAsync(ids, tableau.SelectOptions.Simple, tip) : sheet().clearSelectedMarksAsync ? sheet().clearSelectedMarksAsync() : sheet().selectTuplesAsync([], tableau.SelectOptions.Simple); } catch (e) { p = null; }
-    later(p).then(() => setTimeout(() => { if (own === mark) own = 0; }, 400));
+    later(p).then(() => setTimeout(() => { if (own !== mark) return; own = 0; if (heardWhileOwn > 1) selectionChanged(); }, 400));
   }
 
   function clear() { selected.clear(); send(); draw(); say(); }
 
   function say() {
     const live = root.querySelector('.gm-live');
-    if (live) live.textContent = selected.size ? selected.size + ' picked' : 'Nothing picked';
+    const names = (view.items || []).filter(i => selected.has(i.id)).map(i => i.name);
+    if (live) live.textContent = !names.length ? 'Nothing picked' : names.length > 3 ? names.length + ' places picked' : names.join(', ') + ' picked';
   }
 
   function point(i, x, y) {
@@ -579,11 +630,14 @@
     try { later(sheet().hoverTupleAsync(null)); } catch (e) { /* older Tableau */ }
   }
 
+  let heardWhileOwn = 0, selReads = 0;
   async function selectionChanged() {
-    if (own || !view || !data || !data.fields.location) return;
+    if (own) { heardWhileOwn++; return; }
+    if (!view || !data || !data.fields.location) return;
+    const mine = ++selReads;
     try {
       const got = await sheet().getSelectedMarksAsync(), now = new Set();
-      if (own) return;
+      if (own || mine !== selReads) return;
       got.data.forEach(t => {
         const c = (t.columns || []).find(x => x.fieldName === data.fields.location.name);
         if (c) (t.data || []).forEach(r => { const id = view.where.get(GMData.text(r[c.index])); if (id && view.places.has(id)) now.add(id); });
@@ -591,6 +645,7 @@
       if (now.size === selected.size && Array.from(now).every(id => selected.has(id))) return;
       selected = now;
       draw();
+      say();
     } catch (e) { /* the picks simply stay */ }
   }
 
@@ -621,8 +676,13 @@
     cfg = GMConfig.merge(saved);
   }
 
+  let paramReads = 0;
   async function loadParams() {
-    try { params = await sheet().getParametersAsync(); } catch (e) { params = []; }
+    const mine = ++paramReads;
+    let got = [];
+    try { got = await sheet().getParametersAsync(); } catch (e) { got = []; }
+    if (mine !== paramReads) return;
+    params = got;
     params.forEach(p => {
       const id = p.id || p.name;
       if (heard.has(id)) return;
@@ -633,17 +693,19 @@
 
   // Redraws from what is loaded. The newest call wins, so a slow file can't draw over a later change.
   async function refresh() {
-    if (!loaded) return;
+    if (!loaded) return reload();
     const mine = ++gen;
     let v = null, bad = '';
     try { v = await resolve(); } catch (e) { bad = 'A map file could not be loaded. Check the connection and refresh.'; }
     if (mine !== gen) return;
     problem = bad;
     data = v ? v.data : loaded;
-    view = v || { map: 'none', set: null, names: [], places: new Map(), missing: [], styles: null };
+    view = v || { map: 'none', set: null, names: [], places: new Map(), missing: [], styles: null, below: [] };
+    const had = selected.size;
     selected = new Set(Array.from(selected).filter(id => view.places.has(id)));
-    hovering = null;
+    unpoint();
     draw();
+    if (selected.size !== had) say();
   }
 
   let reads = 0;
@@ -651,9 +713,18 @@
     const mine = ++reads;
     const change = cfg.change;
     let d = null;
-    try { d = await GMData.load(sheet(), { change }); } catch (e) { d = null; }
+    for (let go = 0; go < 2 && !d && mine === reads; go++) {
+      if (go) await new Promise(r => setTimeout(r, 400));
+      try { d = await GMData.load(sheet(), { change }); } catch (e) { d = null; }
+    }
     if (mine !== reads) return;
-    if (d) { loaded = d; loadedChange = change; await refresh(); } else if (!loaded) root.replaceChildren(el('p', { class: 'gm-empty', role: 'alert' }, 'The data could not be read. Try refreshing.'));
+    if (d && cfg.change !== change) return reload();
+    if (d) { loaded = d; loadedChange = change; return refresh(); }
+    // Old numbers are worse than none, so they go.
+    gen++;
+    loaded = data = view = loadedChange = null;
+    selected.clear();
+    root.replaceChildren(el('p', { class: 'gm-empty', role: 'alert' }, 'The data could not be read. Try refreshing.'));
   }
 
   async function start() {
@@ -662,13 +733,17 @@
     loadConfig();
     sheet().addEventListener(tableau.TableauEventType.SummaryDataChanged, () => { loadParams().then(reload); });
     try { sheet().addEventListener(tableau.TableauEventType.MarkSelectionChanged, selectionChanged); } catch (e) { /* not offered here */ }
-    tableau.extensions.settings.addEventListener(tableau.TableauEventType.SettingsChanged, () => { loadConfig(); picked = null; if (cfg.change !== loadedChange) reload(); else refresh(); });
+    tableau.extensions.settings.addEventListener(tableau.TableauEventType.SettingsChanged, () => { loadConfig(); picked = null; if (!loaded || cfg.change !== loadedChange) reload(); else refresh(); });
     let t = 0;
     new ResizeObserver(() => { clearTimeout(t); t = setTimeout(() => { if (view && drawn && drawn !== root.clientWidth + 'x' + root.clientHeight) draw(); }, 60); }).observe(root);
     forced.addEventListener('change', () => draw());
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (forced.matches) draw(); });
     await loadParams();
     await reload();
   }
 
-  start().catch(() => root.replaceChildren(el('p', { class: 'gm-empty', role: 'alert' }, 'This page works inside Tableau. Add it to a worksheet with its .trex file.')));
+  start().catch(e => {
+    console.info('Gettin\' Mappy works inside Tableau. Add it to a worksheet with its .trex file.', e);
+    root.replaceChildren(el('p', { class: 'gm-empty', role: 'alert' }, 'The map could not be shown. Try refreshing.'));
+  });
 })();

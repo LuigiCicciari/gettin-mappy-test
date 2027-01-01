@@ -9,7 +9,7 @@ Tile maps, hex maps and real-shape maps for Tableau worksheets, with one-click s
 - **Maps:** US states and DC, US and Canada together, Canada, and the world by country. Automatic picks the one that fits your data
 - **Styles:** squares, hexes, circles, sized squares and real shapes. Swap with one click, or with a parameter
 - **More than maps:** paste your own grid from a spreadsheet, use the periodic table, or turn shares into parliament seats
-- **Every place always shows**, even when a filter removes its data
+- **Every place always shows**, even when a filter removes its data, once you've picked a map in Format or Automatic has found one
 - **Forgiving names:** "CA", "Calif." and "California" all find California. Names that don't match are listed for you while editing, and you can match them by hand
 - Labels with codes, names and up to three values, ▲ and ▼ for change, and side labels for small states
 - Colorblind-safe colors in round-number steps, with loss and gain always split at zero
@@ -34,18 +34,18 @@ On Tableau Cloud or Tableau Server, a site admin must first add `https://luigici
 | Location | One dimension, such as State/Province | The places. For a grid or parliament chart, any dimension |
 | Color | A measure such as Profit Ratio, or a dimension such as Region | Colors the places. Dimensions also get a symbol |
 | Size | One measure, such as Sales | Sizes the squares in Sized squares, or sets the seats in a parliament chart |
-| Label | Up to three fields | Shown on each place, in place of the Color value |
-| Tooltip | Anything | Shown in Tableau's own tooltip |
+| Label | Up to three fields | Shown on each place, in place of the Color value. Sized squares and labels listed at the side have room for the first one only |
+| Tooltip | Anything | Shown in Tableau's own tooltip, for places with one row |
 
-**One row per place works best.** With more rows, sums and counts are added up. Ratios and averages can't be, so they are left out rather than shown wrong, and a note tells you while you edit.
+**One row per place works best.** With more rows, sums and counts are added up. Ratios and averages can't be, so they are left out rather than shown wrong, and a note tells you while you edit. Places with more than one row show no tooltip, because Tableau's tooltip describes one mark.
 
 ## Showing change
 
-Drop a measure such as sales growth on Label or Tooltip, then pick it in Format as the change field. Each place gets ▲ or ▼ with the amount.
+Drop a measure such as sales growth on Label or Tooltip, then pick it in Format as the change field. Each place gets ▲ or ▼ with the amount. In a parliament chart it shows beside the seat numbers, so it needs Show the number turned on and room for the party names.
 
 ## Your own grid
 
-Lay it out in a spreadsheet with one name per cell, copy it, and paste it in Format → Map. Empty cells leave gaps. With Sub-Category on Location, this makes a grid with a hole in the middle:
+Lay it out in a spreadsheet with one name per cell, and copy it. In Format → Map, set **Which map** to **Your own grid** and paste it in the box that appears. Empty cells leave gaps. With Sub-Category on Location, this makes a grid with a hole in the middle:
 
 ```
 Phones,Chairs,Storage
@@ -65,7 +65,7 @@ Viewers can't change the style unless you allow it. Turn on the style buttons in
 
 Governments don't all agree on borders or on which places are countries, so here is what the world map follows. Last checked: December 31, 2026.
 
-**Borders** follow the United Nations. Crimea is drawn with Ukraine and the Golan Heights with Syria. Western Sahara is blank. Kashmir is drawn along today's lines of control, which the UN treats as unsettled.
+**Borders** follow the United Nations. Crimea is drawn with Ukraine and the Golan Heights with Syria. Western Sahara is blank. Kashmir is drawn along today's lines of control, which the UN treats as unsettled, and the Siachen Glacier at its northern end is blank because no line was agreed there.
 
 **Which places get a tile, and their names,** is the author's choice in Format → Map → Country list:
 
@@ -78,13 +78,15 @@ Governments don't all agree on borders or on which places are countries, so here
 
 A place of its own means data can go there. It isn't a statement about its status. When a list leaves out a place that is in your data, its numbers are never added to another country for you. The name shows up under "Names that didn't match" while you edit, and you decide.
 
-Every spelling keeps working with every list, and old names do too, so Turkey still finds Türkiye. The lists are checked before each release, and changes are noted in [CHANGELOG.md](CHANGELOG.md).
+The spellings each list uses work whichever list you pick, and old names do too, so Turkey still finds Türkiye. The lists are checked before each release, and changes are noted in [CHANGELOG.md](CHANGELOG.md).
 
 ## Good to know
 
 - Tableau Cloud leaves extensions that load from the web out of image exports, and may leave them blank in PDF and PowerPoint files.
 - Borders are simplified for dashboards and are not for legal or survey use. See [Countries and borders](#countries-and-borders).
 - On the world map, some very small countries are too small to see as real shapes. The other styles show them all at the same size.
+- Most territories aren't on the world map even when a country list includes them, so they show up as names that didn't match. French Guiana and Réunion are drawn as part of France.
+- Dominica matches by name or by its two-letter code, not its three-letter one.
 - US maps cover the 50 states and DC. Puerto Rico is on the world map. Some smaller territories, such as Guam, Bermuda and Macao, aren't on any map yet.
 - "Georgia" is the state on the US maps and the country on the world map.
 

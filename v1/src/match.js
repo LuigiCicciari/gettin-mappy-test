@@ -50,8 +50,11 @@
 
   // The set that recognizes the most values. On a tie, spelling codes exactly counts (Li is lithium, LI is Liechtenstein),
   // then the earlier set wins. Plain numbers say nothing about the map: 12 could be a month, a state or magnesium.
-  function detect(sets, values, fixes) {
+  // keep: the id found before. It stays while it does as well as any other, so a filter down to Georgia doesn't swap the country for the state.
+  function detect(sets, values, fixes, keep) {
     const real = values.filter(v => !/^\s*\d+\s*$/.test(v));
+    const held = sets.find(s => s.id === keep);
+    if (held && !values.length) return held;
     let best = null, most = 0, exact = 0;
     for (const s of sets) {
       const found = match(s, real, fixes).found, n = new Set(found.values()).size;
@@ -60,6 +63,7 @@
       const e = Array.from(found.keys()).filter(v => codes.has(v) || names.has(v)).length;
       if (n > most || e > exact) { most = n; exact = e; best = s; }
     }
+    if (held && most && new Set(match(held, real, fixes).found.values()).size >= most) return held;
     return best;
   }
 

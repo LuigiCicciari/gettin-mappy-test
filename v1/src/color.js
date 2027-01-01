@@ -60,7 +60,7 @@
       }
       const wide = niceStep((hi - lo) / n), st = whole ? Math.max(1, Math.ceil(wide)) : wide, out = [];
       for (let b = Math.floor(lo / st) * st + st; b < hi && out.length < n - 1; b += st) if (b > lo) out.push(clean(b));
-      return out;
+      return out.length ? out : [hi]; // two values next to each other, such as 0 and 1, still get a color each
     }
     // Around a middle value. The outermost steps are open-ended, so one extreme value can't wash out the others.
     const far = sorted.map(v => Math.abs(v - mid)).sort((a, b) => a - b), reach = quantile(far, 0.9) || far[far.length - 1];
@@ -112,11 +112,13 @@
     return { kind: 'steps', lo, hi, mid: centered ? mid : null, bins: colors.map((c, i) => ({ color: c, from: i ? breaks[i - 1] : null, to: i < breaks.length ? breaks[i] : null })), fill: x => colors[bin(x)], bin };
   }
 
-  function categoryScale(names) {
-    const m = new Map();
-    names.forEach(k => { if (!m.has(k)) { const i = m.size; m.set(k, { name: k, color: CATS[i % CATS.length], symbol: SYMBOLS[i % SYMBOLS.length] }); } });
+  // order remembers which look each name has, so a filter doesn't change the colors of what is left.
+  function categoryScale(names, order) {
+    const m = new Map(), at = order || new Map();
+    names.forEach(k => { if (!m.has(k)) { if (!at.has(k)) at.set(k, at.size); const i = at.get(k); m.set(k, { name: k, color: CATS[i % CATS.length], symbol: SYMBOLS[i % SYMBOLS.length] }); } });
     return { kind: 'category', cats: Array.from(m.values()), get: k => m.get(k) };
   }
 
-  return { RAMPS, CATS, SYMBOLS, mix, at, contrast, ink, niceStep, breaksFor, measureScale, categoryScale };
+  const LOOKS = CATS.length * SYMBOLS.length;
+  return { LOOKS, RAMPS, CATS, SYMBOLS, mix, at, contrast, ink, niceStep, breaksFor, measureScale, categoryScale };
 });
